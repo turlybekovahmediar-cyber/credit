@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>КредитIQ — Студенческий скоринг</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:         #eef2fb;
+  --surface:    #ffffff;
+  --surface2:   #f5f8ff;
+  --border:     #dde5f7;
+  --accent:     #1d4ed8;
+  --accent2:    #0284c7;
+  --accent3:    #059669;
+  --accent-soft:#dbeafe;
+  --text:       #0b1526;
+  --text2:      #3d4f72;
+  --text3:      #8fa0c0;
+  --danger:     #dc2626;
+  --warn:       #d97706;
+  --radius:     20px;
+  --rsm:        11px;
+  --shadow:     0 4px 28px rgba(29,78,216,.08);
+  --shadow-lg:  0 14px 52px rgba(29,78,216,.16);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Sora',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+body::before,body::after{content:'';position:fixed;border-radius:50%;filter:blur(90px);opacity:.15;pointer-events:none;z-index:0}
+body::before{width:700px;height:700px;background:radial-gradient(circle,#1d4ed8,#0284c7);top:-220px;right:-180px}
+body::after{width:550px;height:550px;background:radial-gradient(circle,#059669,#1d4ed8);bottom:-220px;left:-120px}
+
+#app{position:relative;z-index:1;max-width:740px;margin:0 auto;padding:20px 16px 70px}
+
+.header{display:flex;align-items:center;gap:14px;padding:22px 0 30px}
+.logo{width:46px;height:46px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;box-shadow:0 4px 16px rgba(29,78,216,.3)}
+.brand{font-size:1.4rem;font-weight:800;letter-spacing:-.5px}
+.brand span{color:var(--accent)}
+.tagline{font-size:.7rem;color:var(--text3);font-weight:600;letter-spacing:.5px;text-transform:uppercase;margin-top:2px}
+
+.step-nav{display:flex;gap:5px;margin-bottom:18px;align-items:center}
+.step-pip{flex:1;height:4px;border-radius:99px;background:var(--border);transition:background .4s,transform .25s}
+.step-pip.done{background:var(--accent3)}
+.step-pip.active{background:var(--accent);transform:scaleY(2.5)}
+
+.step-label{font-size:.7rem;font-weight:700;color:var(--text3);letter-spacing:.5px;text-transform:uppercase;margin-bottom:4px}
+.step-label span{color:var(--accent)}
+
+.progress-wrap{background:var(--border);border-radius:99px;height:7px;margin-bottom:22px;overflow:hidden}
+.progress-bar{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:99px;transition:width .5s cubic-bezier(.4,0,.2,1)}
+
+.score-ticker{display:flex;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--border);border-radius:var(--rsm);padding:11px 18px;margin-bottom:16px;box-shadow:var(--shadow)}
+.ticker-label{font-size:.68rem;color:var(--text3);font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+.ticker-val{font-family:'JetBrains Mono',monospace;font-size:1.3rem;font-weight:700;color:var(--accent)}
+.ticker-max{font-size:.7rem;color:var(--text3)}
+
+.card{background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);box-shadow:var(--shadow);padding:28px;margin-bottom:16px;animation:slideUp .35s cubic-bezier(.4,0,.2,1)}
+@keyframes slideUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+
+.category-header{display:flex;align-items:center;gap:13px;margin-bottom:24px;padding-bottom:16px;border-bottom:1px solid var(--border)}
+.category-icon{width:48px;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
+.cat-title{font-size:1.05rem;font-weight:700}
+.cat-pts{font-size:.7rem;color:var(--text3);font-weight:600;margin-top:2px}
+
+.question-block{margin-bottom:22px}
+.q-label{font-size:.875rem;font-weight:600;color:var(--text);margin-bottom:10px;line-height:1.5}
+.q-num{font-family:'JetBrains Mono',monospace;font-size:.68rem;color:var(--accent);font-weight:600;margin-bottom:3px}
+
+.options{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:8px}
+.opt{position:relative;cursor:pointer}
+.opt input{position:absolute;opacity:0;pointer-events:none}
+.opt-label{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:11px 8px;border:2px solid var(--border);border-radius:var(--rsm);background:var(--surface2);font-size:.78rem;font-weight:500;color:var(--text2);text-align:center;transition:all .2s;cursor:pointer;min-height:52px;line-height:1.3}
+.opt input:checked + .opt-label{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);box-shadow:0 0 0 3px rgba(29,78,216,.12)}
+.opt-label:hover{border-color:var(--accent2);background:#eaf3ff}
+
+.nav-row{display:flex;gap:12px;margin-top:10px}
+.btn{flex:1;padding:14px 20px;border-radius:var(--rsm);font-family:'Sora',sans-serif;font-size:.9rem;font-weight:700;cursor:pointer;transition:all .2s;border:none}
+.btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;box-shadow:0 4px 18px rgba(29,78,216,.28)}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 8px 26px rgba(29,78,216,.38)}
+.btn-secondary{background:var(--surface2);color:var(--text2);border:1px solid var(--border)}
+.btn-secondary:hover{background:var(--border)}
+
+.validation-msg{font-size:.75rem;color:var(--danger);font-weight:700;margin-top:8px;display:none}
+.validation-msg.show{display:block}
+@keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+.shake{animation:shake .35s ease}
+
+/* ── RESULTS ── */
+#results{display:none}
+
+.result-hero{border-radius:var(--radius);padding:38px 28px;color:#fff;text-align:center;position:relative;overflow:hidden;margin-bottom:16px;box-shadow:var(--shadow-lg)}
+.hero-ok    {background:linear-gradient(135deg,#1e3a8a 0%,#1d4ed8 55%,#0369a1 100%)}
+.hero-warn  {background:linear-gradient(135deg,#78350f 0%,#b45309 55%,#92400e 100%)}
+.hero-manual{background:linear-gradient(135deg,#3b0764 0%,#7c3aed 55%,#4f46e5 100%)}
+.result-hero::before,.result-hero::after{content:'';position:absolute;border-radius:50%;background:rgba(255,255,255,.055)}
+.result-hero::before{width:340px;height:340px;top:-110px;right:-80px}
+.result-hero::after{width:230px;height:230px;bottom:-90px;left:-60px}
+
+.hero-label{font-size:.7rem;font-weight:700;letter-spacing:2px;text-transform:uppercase;opacity:.7;margin-bottom:8px}
+.hero-score{font-size:5.5rem;font-weight:800;letter-spacing:-5px;line-height:1;margin-bottom:4px;position:relative;z-index:1}
+.hero-max{font-size:.88rem;opacity:.5;margin-bottom:20px}
+
+.risk-badge{display:inline-flex;align-items:center;gap:6px;padding:7px 18px;border-radius:99px;font-size:.8rem;font-weight:800;letter-spacing:.3px;margin-bottom:22px}
+.badge-low   {background:rgba(5,150,105,.25);color:#6ee7b7}
+.badge-mid   {background:rgba(245,158,11,.22);color:#fde68a}
+.badge-high  {background:rgba(239,68,68,.25); color:#fca5a5}
+.badge-manual{background:rgba(139,92,246,.25);color:#ddd6fe}
+.badge-reject{background:rgba(239,68,68,.3);  color:#fca5a5}
+
+.hero-meta{display:flex;justify-content:center;gap:36px;margin-top:4px;position:relative;z-index:1}
+.hero-meta-item{text-align:center}
+.hero-meta-label{font-size:.68rem;opacity:.65;text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px}
+.hero-meta-val{font-size:1.55rem;font-weight:800;letter-spacing:-1px}
+.hero-meta-sub{font-size:.7rem;opacity:.6;margin-top:1px}
+
+/* Rejection screen */
+.reject-screen{background:linear-gradient(160deg,#1a0000 0%,#450a0a 100%);border-radius:var(--radius);padding:44px 28px;color:#fff;text-align:center;margin-bottom:16px;box-shadow:var(--shadow-lg);position:relative;overflow:hidden}
+.reject-screen::before{content:'✕';position:absolute;font-size:20rem;font-weight:900;color:rgba(255,255,255,.025);top:-60px;right:-40px;line-height:1;pointer-events:none;font-family:'Sora',sans-serif}
+.reject-icon{font-size:3.5rem;margin-bottom:14px;display:block}
+.reject-title{font-size:1.6rem;font-weight:800;margin-bottom:8px;letter-spacing:-.5px}
+.reject-sub{font-size:.88rem;opacity:.65;line-height:1.7;margin-bottom:24px;max-width:400px;margin-left:auto;margin-right:auto}
+.reject-score-wrap{display:inline-flex;flex-direction:column;align-items:center;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:16px;padding:16px 32px;margin-bottom:16px}
+.reject-score{font-family:'JetBrains Mono',monospace;font-size:4rem;font-weight:800;letter-spacing:-3px;line-height:1;color:#fca5a5}
+.reject-min{font-size:.72rem;opacity:.5;margin-top:4px}
+.reject-threshold{display:inline-flex;align-items:center;gap:8px;background:rgba(239,68,68,.2);border:1px solid rgba(239,68,68,.3);border-radius:99px;padding:6px 16px;font-size:.8rem;font-weight:700;color:#fca5a5}
+
+/* Stat row */
+.stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--rsm);padding:16px;text-align:center;box-shadow:var(--shadow)}
+.stat-num{font-family:'JetBrains Mono',monospace;font-size:1.45rem;font-weight:700;color:var(--accent)}
+.stat-lbl{font-size:.66rem;color:var(--text3);font-weight:700;text-transform:uppercase;margin-top:2px;line-height:1.3}
+
+/* Info boxes */
+.info-box{border-radius:var(--radius);padding:22px 24px;margin-bottom:16px}
+.info-box h3{font-size:1rem;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.info-box p{font-size:.85rem;line-height:1.7}
+.box-approve{background:linear-gradient(135deg,#f0fdf4,#dcfce7);border:1px solid #86efac}
+.box-approve h3{color:#166534}.box-approve p{color:#15803d}
+.box-warn{background:linear-gradient(135deg,#fffbeb,#fef3c7);border:1px solid #fcd34d}
+.box-warn h3{color:#92400e}.box-warn p{color:#78350f}
+.box-reject{background:linear-gradient(135deg,#fff1f2,#fee2e2);border:1px solid #fca5a5}
+.box-reject h3{color:#991b1b}.box-reject p{color:#7f1d1d}
+.box-manual{background:linear-gradient(135deg,#faf5ff,#ede9fe);border:1px solid #c4b5fd}
+.box-manual h3{color:#6d28d9}.box-manual p{color:#5b21b6}
+
+/* APR pill */
+.apr-pill{display:inline-flex;align-items:center;gap:10px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.22);border-radius:12px;padding:10px 20px;margin-top:14px}
+.apr-pill-label{font-size:.7rem;opacity:.7;text-transform:uppercase;letter-spacing:.5px}
+.apr-pill-val{font-family:'JetBrains Mono',monospace;font-size:1.6rem;font-weight:800}
+
+/* Gauge */
+.gauge-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:24px;margin-bottom:16px;box-shadow:var(--shadow);text-align:center}
+.gauge-title{font-size:.78rem;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:16px;text-align:left}
+.gauge-wrap{position:relative;width:240px;margin:0 auto 4px}
+.gauge-canvas{width:240px;height:140px}
+.gauge-center{position:absolute;bottom:4px;left:50%;transform:translateX(-50%);text-align:center;pointer-events:none}
+.gauge-score-big{font-family:'JetBrains Mono',monospace;font-size:2rem;font-weight:800;color:var(--text);line-height:1}
+.gauge-score-sub{font-size:.65rem;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+.gauge-legend{display:flex;justify-content:space-between;font-size:.63rem;font-weight:700;padding:0 8px;margin-top:6px}
+
+/* Breakdown */
+.breakdown-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:24px;margin-bottom:16px;box-shadow:var(--shadow)}
+.breakdown-title{font-size:.78rem;font-weight:700;margin-bottom:18px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px}
+.breakdown-row{display:flex;align-items:center;gap:12px;margin-bottom:13px}
+.breakdown-icon{font-size:1rem;width:26px;text-align:center}
+.breakdown-name{font-size:.76rem;font-weight:600;color:var(--text);width:115px;flex-shrink:0;line-height:1.3}
+.breakdown-bar-wrap{flex:1;background:var(--border);border-radius:99px;height:6px;overflow:hidden}
+.breakdown-bar{height:100%;border-radius:99px;width:0;transition:width 1.1s cubic-bezier(.4,0,.2,1)}
+.breakdown-pts{font-family:'JetBrains Mono',monospace;font-size:.71rem;font-weight:600;color:var(--text2);width:54px;text-align:right;flex-shrink:0}
+
+.chart-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:24px;margin-bottom:16px;box-shadow:var(--shadow)}
+.chart-title{font-size:.78rem;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:16px}
+
+.btn-restart{width:100%;padding:16px;border-radius:var(--rsm);background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-family:'Sora',sans-serif;font-size:.95rem;font-weight:800;cursor:pointer;border:none;box-shadow:0 4px 18px rgba(29,78,216,.28);transition:all .2s;margin-top:6px}
+.btn-restart:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(29,78,216,.38)}
+
+@media(max-width:520px){
+  .hero-score{font-size:3.8rem}
+  .stat-row{gap:8px}
+  .stat-num{font-size:1.1rem}
+  .options{grid-template-columns:repeat(2,1fr)}
+  .breakdown-name{width:80px;font-size:.7rem}
+  .card{padding:18px 14px}
+  .hero-meta{gap:20px}
+  .hero-meta-val{font-size:1.2rem}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="header">
+    <div class="logo">💳</div>
+    <div>
+      <div class="brand">Кредит<span>IQ</span></div>
+      <div class="tagline">Студенческий кредитный скоринг</div>
+    </div>
+  </div>
+
+  <div id="form-view">
+    <div id="live-score" style="display:none">0</div>
+    <div class="score-ticker">
+      <div>
+        <div class="ticker-label">Отвечено вопросов</div>
+        <div class="ticker-val" id="live-q">0 <span class="ticker-max">/ 30</span></div>
+      </div>
+      <div style="text-align:right">
+        <div class="ticker-label">Категория</div>
+        <div class="ticker-val" style="font-size:1rem" id="live-cat">1 <span class="ticker-max">из 5</span></div>
+      </div>
+    </div>
+
+    <div class="step-nav" id="step-nav"></div>
+    <div class="progress-wrap"><div class="progress-bar" id="prog-bar" style="width:0%"></div></div>
+    <div class="step-label">Шаг <span id="step-cur">1</span> из 5 — <span id="step-name">...</span></div>
+
+    <div id="step-container"></div>
+    <div class="validation-msg" id="val-msg">⚠ Пожалуйста, ответьте на все вопросы раздела перед продолжением.</div>
+    <div class="nav-row">
+      <button class="btn btn-secondary" id="btn-prev" onclick="prevStep()" style="display:none">← Назад</button>
+      <button class="btn btn-primary" id="btn-next" onclick="nextStep()">Продолжить →</button>
+    </div>
+  </div>
+
+  <div id="results"></div>
+</div>
+
+<script>
+/* ════════════════════════════════════════════════════════════
+   SCORING MODEL v2 — 30 questions
+   Calibrated so worst-case ≈ –200, best-case ≈ 1000
+   Rejection threshold: 450
+════════════════════════════════════════════════════════════ */
+const STEPS = [
+  /* 1. СОЦИАЛЬНО-ДЕМОГРАФИЧЕСКИЕ — max 130 */
+  {
+    name:"Социально-демографические данные",icon:"👤",color:"#3b82f6",bg:"#eff6ff",maxPts:130,
+    questions:[
+      {id:"age",      label:"Ваша возрастная группа?",
+       opts:[{l:"18–20 лет",p:0},{l:"21–23 года",p:30},{l:"24+ лет",p:50}]},
+      {id:"marital",  label:"Семейное положение?",
+       opts:[{l:"Не в отношениях",p:0},{l:"В отношениях",p:20},{l:"Женат / Замужем",p:40}]},
+      {id:"residence",label:"Текущее место проживания?",
+       opts:[{l:"У родителей",p:20},{l:"Общежитие",p:10},{l:"Снимаю квартиру",p:0},{l:"Собственное жильё",p:40}]},
+      {id:"city",     label:"Город проживания?",
+       opts:[{l:"Алматы / Астана",p:30},{l:"Областной центр",p:20},{l:"Другой / Сельский",p:0}]},
+      {id:"military", label:"Есть ли военный билет (или приписное свидетельство)?",
+       opts:[{l:"Да",p:20},{l:"Нет / Не применимо",p:0}]},
+    ]
+  },
+  /* 2. АКАДЕМИЧЕСКИЙ ПРОФИЛЬ — max 210 */
+  {
+    name:"Академический профиль",icon:"🎓",color:"#7c3aed",bg:"#f5f3ff",maxPts:210,
+    questions:[
+      {id:"uni_rank", label:"Рейтинг вашего университета?",
+       opts:[{l:"Топ-3 (НУ, КИМЭП, МУИТ…)",p:60},{l:"Известный региональный",p:35},{l:"Средний / малоизвестный",p:0}]},
+      {id:"edu_type", label:"Форма обучения?",
+       opts:[{l:"Государственный грант",p:50},{l:"Платное обучение",p:0}]},
+      {id:"year",     label:"На каком курсе вы учитесь?",
+       opts:[{l:"1-й курс",p:0},{l:"2-й курс",p:15},{l:"3-й курс",p:35},{l:"4-й курс и выше",p:50}]},
+      {id:"gpa",      label:"Ваш средний балл (GPA)?",
+       opts:[{l:"3.5 – 4.0 (Отлично)",p:50},{l:"3.0 – 3.5 (Хорошо)",p:25},{l:"Ниже 3.0",p:0}]},
+      {id:"major",    label:"Направление обучения?",
+       opts:[{l:"IT / Технические",p:50},{l:"Медицина",p:40},{l:"Гуманитарные / Другое",p:0}]},
+    ]
+  },
+  /* 3. ФИНАНСОВЫЙ ПРОФИЛЬ — max 250 */
+  {
+    name:"Финансовый профиль",icon:"💰",color:"#059669",bg:"#f0fdf4",maxPts:250,
+    questions:[
+      {id:"income_src",label:"Основной источник дохода?",
+       opts:[{l:"Официальная работа",p:80},{l:"Фриланс / Удалённо",p:50},{l:"Стипендия",p:20},{l:"Помощь родителей",p:0}]},
+      {id:"experience",label:"Общий опыт работы?",
+       opts:[{l:"Нет",p:0},{l:"Менее 1 года",p:25},{l:"1–3 года",p:60},{l:"Более 3 лет",p:80}]},
+      {id:"income_amt",label:"Ежемесячный доход (₸)?",
+       opts:[{l:"< 100 000",p:0},{l:"100 000 – 300 000",p:30},{l:"300 001 – 500 000",p:55},{l:"> 500 000",p:70}],
+       incomeHigh:true},
+      {id:"savings",   label:"Есть ли у вас накопления или банковский вклад?",
+       opts:[{l:"Да",p:30},{l:"Нет",p:0}]},
+      {id:"assets",    label:"Держите ли акции или криптовалюту?",
+       opts:[{l:"Да",p:20},{l:"Нет",p:0}]},
+    ]
+  },
+  /* 4. КРЕДИТНАЯ ИСТОРИЯ — max 300 */
+  {
+    name:"Кредитная история",icon:"📊",color:"#d97706",bg:"#fffbeb",maxPts:300,
+    questions:[
+      {id:"credit_exist",  label:"Есть ли у вас кредитная история?",
+       opts:[{l:"Нет истории",p:20},{l:"Хорошая история",p:100},{l:"Плохая история",p:-50}]},
+      {id:"max_delay",     label:"Максимальная допущенная просрочка платежей?",
+       opts:[{l:"0 дней",p:80},{l:"1–3 дня",p:40},{l:"4–15 дней",p:0},{l:"> 15 дней",p:-100}]},
+      {id:"active_loans",  label:"Количество текущих активных кредитов?",
+       opts:[{l:"0",p:60},{l:"1",p:35},{l:"2",p:10},{l:"3 и более",p:-30}]},
+      {id:"bnpl",          label:"Kaspi Red / BNPL рассрочки — как платите?",
+       opts:[{l:"Никогда не пользовался(-ась)",p:30},{l:"Всегда вовремя",p:50},{l:"Были просрочки",p:-40}]},
+      {id:"total_debt",    label:"Общая текущая задолженность?",
+       opts:[{l:"Нет долгов",p:50},{l:"< 100 000 ₸",p:20},{l:"> 100 000 ₸",p:0}]},
+    ]
+  },
+  /* 5. ПОВЕДЕНИЕ И ЦИФРОВОЙ СЛЕД — max 110 */
+  {
+    name:"Поведение и цифровой след",icon:"📱",color:"#0891b2",bg:"#ecfeff",maxPts:110,
+    questions:[
+      {id:"loan_purpose",  label:"На что планируете потратить кредит?",
+       opts:[{l:"Образование",p:30},{l:"Рабочее оборудование",p:30},{l:"Развлечения / отдых",p:0}]},
+      {id:"budgeting",     label:"Ведёте ли учёт личного бюджета?",
+       opts:[{l:"Да, через приложение",p:20},{l:"Нет",p:0}]},
+      {id:"sim_age",       label:"Сколько лет вашей основной SIM-карте?",
+       opts:[{l:"Более 3 лет",p:15},{l:"1–3 года",p:8},{l:"Менее 1 года",p:0}]},
+      {id:"linkedin",      label:"Есть ли профиль на LinkedIn или GitHub?",
+       opts:[{l:"Да, активный",p:15},{l:"Нет",p:0}]},
+      {id:"quiz_time",     label:"Как долго вы обычно заполняете такие анкеты?",
+       opts:[{l:"Вдумчиво, не спеша",p:10},{l:"Быстро, интуитивно",p:0}]},
+      {id:"job_stability", label:"Как часто вы меняли работу за последние 2 года?",
+       opts:[{l:"Не менял(-а) / 1 раз",p:10},{l:"2–3 раза",p:5},{l:"4 и более раз",p:0}]},
+      {id:"fines",         label:"Есть ли неоплаченные штрафы (ГАИ, налоги, коммуналка)?",
+       opts:[{l:"Нет",p:5},{l:"Есть небольшие",p:0},{l:"Есть крупные",p:-20}]},
+      {id:"passport",      label:"Наличие действующего паспорта?",
+       opts:[{l:"Да, действующий",p:0},{l:"Нет / просрочен",p:-10}]},
+      {id:"english",       label:"Уровень английского языка?",
+       opts:[{l:"B2 / C1 / C2",p:15},{l:"A2 / B1",p:7},{l:"A1 / не знаю",p:0}]},
+      {id:"subscriptions", label:"Платите ли за подписки (Netflix, Spotify, и т.д.)?",
+       opts:[{l:"Да",p:10},{l:"Нет",p:0}]},
+    ]
+  },
+];
+
+/* ─── STATE ─── */
+let currentStep = 0;
+const answers   = {};
+let startTime   = Date.now();
+
+/* ─── HELPERS ─── */
+const totalQ     = () => STEPS.reduce((a,s)=>a+s.questions.length, 0);
+const rawScore   = () => Object.values(answers).reduce((a,b)=>a+b, 0);
+const safeScore  = () => Math.max(0, Math.min(1000, rawScore()));
+const stepDone   = i  => STEPS[i].questions.every(q => answers[q.id] !== undefined);
+const catScore   = i  => Math.max(0, STEPS[i].questions.reduce((a,q)=>a+(answers[q.id]||0), 0));
+const isHighInc  = () => answers['income_amt'] === 70;  // > 500k option
+
+function getDecision(s){
+  if(s < 450) return {tier:'reject', label:'Отказ — Low Trust Score', bc:'badge-reject', dot:'🔴', apr:null,  lim:()=>0};
+  if(s < 600) return {tier:'high',   label:'Высокий риск',            bc:'badge-high',   dot:'🔴', apr:36,   lim:sc=>sc*4000};
+  if(s < 800) return {tier:'mid',    label:'Средний риск',            bc:'badge-mid',    dot:'🟡', apr:24,   lim:sc=>sc*8000};
+  return              {tier:'low',   label:'Низкий риск',             bc:'badge-low',    dot:'🟢', apr:16,   lim:()=>10000000};
+}
+
+const fmt = n => n.toLocaleString('ru-KZ') + ' ₸';
+
+/* ─── RENDER STEP ─── */
+function renderStep(idx){
+  const step   = STEPS[idx];
+  const offset = STEPS.slice(0,idx).reduce((a,s)=>a+s.questions.length, 0);
+
+  let html = `<div class="card">
+    <div class="category-header">
+      <div class="category-icon" style="background:${step.bg};color:${step.color}">${step.icon}</div>
+      <div><div class="cat-title">${step.name}</div><div class="cat-pts">До ${step.maxPts} баллов</div></div>
+    </div>`;
+
+  step.questions.forEach((q,qi)=>{
+    html += `<div class="question-block">
+      <div class="q-num">Вопрос ${offset+qi+1} из ${totalQ()}</div>
+      <div class="q-label">${q.label}</div>
+      <div class="options">`;
+    q.opts.forEach(opt=>{
+      const chk = answers[q.id]===opt.p ? 'checked' : '';
+      html += `<label class="opt">
+        <input type="radio" name="${q.id}" value="${opt.p}" ${chk} onchange="onAnswer('${q.id}',${opt.p})">
+        <div class="opt-label">${opt.l}</div>
+      </label>`;
+    });
+    html += `</div></div>`;
+  });
+  html += `</div>`;
+
+  document.getElementById('step-container').innerHTML = html;
+  document.getElementById('step-cur').textContent   = idx+1;
+  document.getElementById('step-name').textContent  = step.name;
+  document.getElementById('btn-prev').style.display = idx===0?'none':'';
+  document.getElementById('btn-next').textContent   = idx===STEPS.length-1?'Получить результат →':'Продолжить →';
+  document.getElementById('val-msg').classList.remove('show');
+
+  renderPips();
+  updateTicker();
+}
+
+function renderPips(){
+  document.getElementById('step-nav').innerHTML = STEPS.map((_,i)=>{
+    const c = i<currentStep?'done':i===currentStep?'active':'';
+    return `<div class="step-pip ${c}"></div>`;
+  }).join('');
+}
+
+function updateTicker(){
+  const total = totalQ();
+  const done  = STEPS.reduce((acc,s,i)=>{
+    if(i<currentStep)  return acc + s.questions.length;
+    if(i===currentStep) return acc + s.questions.filter(q=>answers[q.id]!==undefined).length;
+    return acc;
+  }, 0);
+  document.getElementById('prog-bar').style.width   = Math.round(done/total*100) + '%';
+  document.getElementById('live-q').innerHTML       = `${done} <span class="ticker-max">/ ${total}</span>`;
+  document.getElementById('live-cat').innerHTML     = `${currentStep+1} <span class="ticker-max">из 5</span>`;
+}
+
+function onAnswer(id, pts){
+  answers[id] = pts;
+  document.getElementById('val-msg').classList.remove('show');
+  updateTicker();
+}
+
+function nextStep(){
+  if(!stepDone(currentStep)){
+    document.getElementById('val-msg').classList.add('show');
+    document.getElementById('step-container').classList.add('shake');
+    setTimeout(()=>document.getElementById('step-container').classList.remove('shake'), 400);
+    return;
+  }
+  if(currentStep < STEPS.length-1){ currentStep++; window.scrollTo(0,0); renderStep(currentStep); }
+  else showResults();
+}
+function prevStep(){
+  if(currentStep>0){ currentStep--; window.scrollTo(0,0); renderStep(currentStep); }
+}
+
+/* ════════════════════════════════════════════════════════════
+   RESULTS PAGE
+════════════════════════════════════════════════════════════ */
+function showResults(){
+  document.getElementById('form-view').style.display = 'none';
+  const el = document.getElementById('results');
+  el.style.display = 'block';
+
+  const score    = safeScore();
+  const hiIncome = isHighInc();
+  const dec      = getDecision(score);
+  const manual   = hiIncome && score < 450;
+
+  const finalLimit = manual ? 2000000 : dec.lim(score);
+  const finalApr   = manual ? 28 : dec.apr;
+
+  let html = '';
+
+  /* ── REJECTION SCREEN ── */
+  if(!manual && dec.tier === 'reject'){
+    html += `
+    <div class="reject-screen">
+      <span class="reject-icon">🚫</span>
+      <div class="reject-title">Заявка отклонена</div>
+      <div class="reject-sub">Ваш уровень доверия (Trust Score) недостаточен для одобрения кредита. Ниже вы найдёте подробный анализ и рекомендации.</div>
+      <div class="reject-score-wrap">
+        <div class="reject-score" id="anim-score">0</div>
+        <div class="reject-min">ваш балл из 1000</div>
+      </div>
+      <div class="reject-threshold">Минимальный порог одобрения: 450 баллов</div>
+    </div>
+    <div class="info-box box-reject">
+      <h3>❌ Low Trust Score</h3>
+      <p>Набранный балл <strong>${score}</strong> ниже минимального порога (450). Основные причины: просрочки по платежам, высокая долговая нагрузка или отсутствие подтверждённого дохода. Рекомендуем закрыть просроченные долги, сформировать кредитную историю и повторно подать заявку через 6 месяцев.</p>
+    </div>`;
+
+  /* ── MANUAL REVIEW ── */
+  } else if(manual){
+    html += `
+    <div class="result-hero hero-manual">
+      <div class="hero-label">Ваш кредитный балл</div>
+      <div class="hero-score" id="anim-score">0</div>
+      <div class="hero-max">из 1000 возможных баллов</div>
+      <div class="risk-badge badge-manual">🟣 Ручная проверка</div>
+      <div class="hero-meta">
+        <div class="hero-meta-item">
+          <div class="hero-meta-label">Лимит (предварит.)</div>
+          <div class="hero-meta-val">2 000 000 ₸</div>
+          <div class="hero-meta-sub">* при предоставлении выписки</div>
+        </div>
+        <div class="hero-meta-item">
+          <div class="hero-meta-label">Годовая ставка</div>
+          <div class="hero-meta-val">28%</div>
+          <div class="hero-meta-sub">APR — ручная верификация</div>
+        </div>
+      </div>
+    </div>
+    <div class="info-box box-manual">
+      <h3>🔍 Требуется ручная проверка</h3>
+      <p>Ваш доход превышает 500 000 ₸, однако кредитный профиль недостаточно сформирован. Предоставьте банковскую выписку за последние 6 месяцев — это откроет лимит до <strong>2 000 000 ₸</strong> по ставке <strong>28% годовых</strong>. Менеджер свяжется с вами в течение 1 рабочего дня.</p>
+    </div>`;
+
+  /* ── APPROVED ── */
+  } else {
+    const heroCls = dec.tier==='high' ? 'hero-warn' : 'hero-ok';
+    html += `
+    <div class="result-hero ${heroCls}">
+      <div class="hero-label">Ваш кредитный балл</div>
+      <div class="hero-score" id="anim-score">0</div>
+      <div class="hero-max">из 1000 возможных баллов</div>
+      <div class="risk-badge ${dec.bc}">${dec.dot} ${dec.label}</div>
+      <div class="hero-meta">
+        <div class="hero-meta-item">
+          <div class="hero-meta-label">Кредитный лимит</div>
+          <div class="hero-meta-val" style="font-size:1.2rem">${fmt(finalLimit)}</div>
+        </div>
+        <div class="hero-meta-item">
+          <div class="hero-meta-label">Ставка годовых</div>
+          <div class="hero-meta-val">${finalApr}%</div>
+          <div class="hero-meta-sub">APR</div>
+        </div>
+      </div>
+    </div>`;
+
+    if(dec.tier==='high'){
+      html += `<div class="info-box box-warn"><h3>⚠️ Одобрено — Высокий риск</h3>
+        <p>Лимит: <strong>${fmt(finalLimit)}</strong> · Ставка: <strong>36% годовых</strong>. Регулярные своевременные выплаты улучшат ваш рейтинг уже через 6 месяцев. Менеджер свяжется в течение 1 рабочего дня.</p></div>`;
+    } else if(dec.tier==='mid'){
+      html += `<div class="info-box box-approve"><h3>✅ Одобрено — Средний риск</h3>
+        <p>Лимит: <strong>${fmt(finalLimit)}</strong> · Ставка: <strong>24% годовых</strong>. Подтвердите доход для финального оформления. Менеджер свяжется в течение 1 рабочего дня.</p></div>`;
+    } else {
+      html += `<div class="info-box box-approve"><h3>🏆 Одобрено — Низкий риск</h3>
+        <p>Максимальный лимит: <strong>${fmt(finalLimit)}</strong> · Льготная ставка: <strong>16% годовых</strong>. Превосходный профиль! Оформление займёт несколько часов.</p></div>`;
+    }
+  }
+
+  /* ── STAT ROW ── */
+  const riskLabel = manual?'Ручная пров.': dec.tier==='reject'?'Отказ': dec.tier==='high'?'Высокий': dec.tier==='mid'?'Средний':'Низкий';
+  const aprDisp   = finalApr !== null ? finalApr+'%' : '—';
+  html += `
+  <div class="stat-row">
+    <div class="stat-card"><div class="stat-num">${score}</div><div class="stat-lbl">Итоговый балл</div></div>
+    <div class="stat-card"><div class="stat-num">${aprDisp}</div><div class="stat-lbl">Ставка годовых</div></div>
+    <div class="stat-card"><div class="stat-num">${riskLabel}</div><div class="stat-lbl">Уровень риска</div></div>
+  </div>`;
+
+  /* ── GAUGE ── */
+  html += `
+  <div class="gauge-card">
+    <div class="gauge-title">Шкала доверия (Risk Gauge)</div>
+    <div class="gauge-wrap">
+      <canvas id="gaugeChart" class="gauge-canvas"></canvas>
+      <div class="gauge-center">
+        <div class="gauge-score-big" id="gauge-num">0</div>
+        <div class="gauge-score-sub">баллов</div>
+      </div>
+    </div>
+    <div class="gauge-legend">
+      <span style="color:#dc2626">Отказ (&lt;450)</span>
+      <span style="color:#f97316">Высокий</span>
+      <span style="color:#f59e0b">Средний</span>
+      <span style="color:#059669">Низкий (800+)</span>
+    </div>
+  </div>`;
+
+  /* ── BREAKDOWN ── */
+  html += `<div class="breakdown-card"><div class="breakdown-title">Баллы по категориям</div>`;
+  STEPS.forEach((s,i)=>{
+    const earned = catScore(i);
+    const pct    = Math.max(0, Math.min(100, earned/s.maxPts*100));
+    html += `<div class="breakdown-row">
+      <div class="breakdown-icon">${s.icon}</div>
+      <div class="breakdown-name">${s.name}</div>
+      <div class="breakdown-bar-wrap"><div class="breakdown-bar" style="background:${s.color}" data-w="${pct.toFixed(1)}"></div></div>
+      <div class="breakdown-pts">${earned} / ${s.maxPts}</div>
+    </div>`;
+  });
+  html += `</div>`;
+
+  /* ── DIST CHART ── */
+  html += `<div class="chart-card">
+    <div class="chart-title">Распределение баллов среди заявителей</div>
+    <canvas id="distChart" height="190"></canvas>
+  </div>`;
+
+  html += `<button class="btn-restart" onclick="restartApp()">↩ Начать новую заявку</button>`;
+
+  el.innerHTML = html;
+
+  /* animate */
+  animCounter('anim-score', 0, score, 1300);
+  animCounter('gauge-num',  0, score, 1300);
+
+  setTimeout(()=>{ document.querySelectorAll('.breakdown-bar').forEach(b=>{ b.style.width = b.dataset.w+'%'; }); }, 150);
+  setTimeout(()=>{ drawGauge(score); drawDist(score); }, 320);
+  window.scrollTo(0,0);
+}
+
+/* ── COUNTER ── */
+function animCounter(id, from, to, ms){
+  const el = document.getElementById(id);
+  if(!el) return;
+  const t0 = performance.now();
+  (function frame(now){
+    const p    = Math.min((now-t0)/ms, 1);
+    const ease = 1 - Math.pow(1-p, 3);
+    el.textContent = Math.round(from + (to-from)*ease);
+    if(p<1) requestAnimationFrame(frame);
+  })(performance.now());
+}
+
+/* ── GAUGE ── */
+function drawGauge(score){
+  const ctx = document.getElementById('gaugeChart');
+  if(!ctx) return;
+
+  // 4 zones across 0-1000: reject 0-450, high 450-600, mid 600-800, low 800-1000
+  const segments = [450,150,200,200];
+  const colors   = ['#ef4444','#f97316','#f59e0b','#10b981'];
+
+  // needle angle: at score=0 → leftmost; at score=1000 → rightmost
+  const needleFrac  = score / 1000;           // 0..1
+  const needleAngle = Math.PI + needleFrac * Math.PI; // π..2π (left..right)
+
+  new Chart(ctx, {
+    type:'doughnut',
+    data:{
+      datasets:[{
+        data: segments.map(s=>s/1000),
+        backgroundColor: colors,
+        borderWidth:0,
+        borderRadius:3,
+      }]
+    },
+    options:{
+      rotation:180,
+      circumference:180,
+      cutout:'70%',
+      responsive:false,
+      animation:{duration:900},
+      plugins:{legend:{display:false},tooltip:{enabled:false}},
+    },
+    plugins:[{
+      id:'gaugeNeedle',
+      afterDraw(chart){
+        const {ctx:c, chartArea:{width,height,left,top}} = chart;
+        const cx = left + width / 2;
+        const cy = top  + height;          // bottom-centre of the semicircle
+        const r  = width * 0.34;
+
+        c.save();
+        // needle
+        c.translate(cx, cy);
+        const nx = r * Math.cos(needleAngle);
+        const ny = r * Math.sin(needleAngle);
+        const perpAngle = needleAngle + Math.PI/2;
+        const hw = 4; // half-width at base
+        c.beginPath();
+        c.moveTo(hw*Math.cos(perpAngle), hw*Math.sin(perpAngle));
+        c.lineTo(nx, ny);
+        c.lineTo(-hw*Math.cos(perpAngle), -hw*Math.sin(perpAngle));
+        c.closePath();
+        c.fillStyle = '#1e293b';
+        c.fill();
+        // hub
+        c.beginPath();
+        c.arc(0, 0, 7, 0, Math.PI*2);
+        c.fillStyle = '#1e293b';
+        c.fill();
+        c.restore();
+      }
+    }]
+  });
+}
+
+/* ── DISTRIBUTION ── */
+function drawDist(userScore){
+  const ctx = document.getElementById('distChart');
+  if(!ctx) return;
+  const labels = ['0–200','200–450','450–600','600–800','800–1000'];
+  const dist   = [8, 17, 28, 32, 15];
+  const colors = ['#ef4444','#f97316','#f59e0b','#10b981','#3b82f6'];
+  const bucket = userScore<200?0:userScore<450?1:userScore<600?2:userScore<800?3:4;
+
+  new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels,
+      datasets:[{
+        label:'Доля заявителей (%)',
+        data:dist,
+        backgroundColor: colors.map((c,i)=>i===bucket?c:c+'44'),
+        borderColor:      colors.map((c,i)=>i===bucket?'#1e3a8a':'transparent'),
+        borderWidth:3,
+        borderRadius:8,
+      }]
+    },
+    options:{
+      responsive:true,
+      plugins:{
+        legend:{display:false},
+        tooltip:{callbacks:{afterLabel:c=>c.dataIndex===bucket?'← Ваш результат':''}}
+      },
+      scales:{
+        y:{beginAtZero:true,grid:{color:'#e2e8f8'},ticks:{font:{family:'JetBrains Mono',size:11},callback:v=>v+'%'}},
+        x:{grid:{display:false},ticks:{font:{family:'Sora',size:11}}}
+      }
+    }
+  });
+}
+
+/* ── RESTART ── */
+function restartApp(){
+  Object.keys(answers).forEach(k=>delete answers[k]);
+  currentStep = 0;
+  startTime   = Date.now();
+  document.getElementById('results').style.display   = 'none';
+  document.getElementById('form-view').style.display = 'block';
+  renderStep(0);
+  window.scrollTo(0,0);
+}
+
+/* ── INIT ── */
+renderStep(0);
+</script>
+</body>
+</html>
